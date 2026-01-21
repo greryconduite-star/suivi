@@ -1,0 +1,608 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suivi Pédagogique Expert BVA v3.5</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        [x-cloak] { display: none !important; }
+        body { font-size: 1.25rem; font-family: 'Segoe UI', sans-serif; } 
+        .titre-elegant {
+            font-family: 'Montserrat', sans-serif;
+            background: linear-gradient(to right, #ffffff, #e0f2fe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 2px 4px 8px rgba(0,0,0,0.1);
+        }
+        .progress-graduated { display: flex; gap: 2px; height: 12px; width: 100%; }
+        .progress-segment { flex: 1; border-radius: 2px; transition: all 0.3s; }
+        .segment-off { background: #e5e7eb !important; }
+        .badge-c1 { background-color: #3b82f6 !important; }
+        .badge-c2 { background-color: #8b5cf6 !important; }
+        .badge-c3 { background-color: #ec4899 !important; }
+        .badge-c4 { background-color: #f59e0b !important; }
+        .col-traite { background-color: #fff7ed; border-left: 2px solid #fed7aa; } 
+        .col-acquis { background-color: #f0fdf4; border-left: 2px solid #bbf7d0; }
+        .bg-sanction-rouge { background: #ef4444; color: white; border-bottom: 6px solid #b91c1c; }
+        
+        @keyframes flash-warning {
+            0%, 100% { background-color: #f97316; }
+            50% { background-color: #ef4444; }
+        }
+        .animate-flash { animation: flash-warning 0.8s infinite; }
+
+        .btn-bonus-active {
+            background-color: #10b981 !important;
+            color: white !important;
+            border-color: #059669 !important;
+            transform: translateY(2px);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1) !important;
+        }
+
+        /* Styles Question Module */
+        .ans { display: none; margin-top: 10px; padding: 15px; background: white; border-radius: 12px; border: 1px dashed #bbb; font-size: 1rem; color: #1a1a1a; }
+        .legal { color: #d93025; font-weight: bold; font-size: 0.8rem; display: block; margin-top: 5px; }
+        .accident { background: #fef2f2; border: 1px solid #fee2e2; padding: 10px; border-radius: 8px; color: #991b1b; font-size: 0.8rem; margin-top: 8px; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-900" x-data="drivingApp()">
+
+    <div x-show="!selectedStudent" x-cloak>
+        <div class="bg-gradient-to-br from-blue-700 to-blue-500 text-white p-8 shadow-xl rounded-b-[40px] mb-6 text-center">
+            <h1 class="text-4xl font-black uppercase italic mb-8 titre-elegant tracking-tighter text-white">SUIVI PÉDAGOGIQUE</h1>
+            <div class="grid grid-cols-3 gap-4 max-w-4xl mx-auto">
+                <button @click="showAddForm = !showAddForm" class="h-[70px] bg-white text-blue-600 rounded-2xl shadow-lg flex items-center justify-center gap-2 font-black uppercase text-base border-b-4 border-gray-200">
+                    <i class="fas fa-plus-circle"></i> Nouveau
+                </button>
+                <button @click="exportData()" class="h-[70px] bg-white/20 rounded-2xl shadow-md flex items-center justify-center gap-2 font-black uppercase text-base text-white border-b-4 border-white/20">
+                    <i class="fas fa-save"></i> Export
+                </button>
+                <button @click="$refs.fileInput.click()" class="h-[70px] bg-white/20 rounded-2xl shadow-md flex items-center justify-center gap-2 font-black uppercase text-base text-white border-b-4 border-white/20">
+                    <i class="fas fa-upload"></i> Import
+                </button>
+                <input type="file" x-ref="fileInput" class="hidden" @change="importData($event)" accept=".json">
+            </div>
+
+            <div x-show="showAddForm" class="mt-6 p-6 bg-white/10 rounded-3xl">
+                <input type="text" x-model="newStudentName" @keyup.enter="addStudent()" placeholder="Nom de l'élève..." class="w-full p-4 rounded-xl text-gray-800 font-bold mb-3 text-lg">
+                <button @click="addStudent()" class="w-full bg-yellow-400 text-blue-900 py-4 rounded-xl font-black uppercase text-lg shadow-xl">Ajouter l'élève</button>
+            </div>
+        </div>
+        
+        <div class="max-w-5xl mx-auto p-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <template x-for="student in sortedStudents" :key="student.id">
+                    <div @click="selectStudent(student)" class="bg-white rounded-[30px] shadow-sm border-2 border-transparent hover:border-blue-300 p-6 cursor-pointer active:scale-95 transition-all">
+                        <div class="flex justify-between items-center mb-4">
+                            <div class="flex items-center gap-4">
+                                <h3 class="text-2xl font-black truncate text-slate-800 uppercase" x-text="student.name"></h3>
+                                <span class="bg-blue-600 text-white px-4 py-1 rounded-full text-base font-black" x-text="student.progress + '%'"></span>
+                            </div>
+                            <button @click.stop="deleteStudent(student.id)" class="text-gray-300 hover:text-red-500 p-3 text-xl"><i class="fas fa-trash"></i></button>
+                        </div>
+                        <div class="progress-graduated">
+                            <template x-for="i in 10">
+                                <div class="progress-segment" :class="student.progress < (i*10) ? 'segment-off' : ''" :style="student.progress >= (i*10) ? 'background-color:' + getGradientColor(i) : ''"></div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <div x-show="selectedStudent" x-cloak>
+        <template x-if="selectedStudent">
+            <div class="pb-24">
+                <div class="animate-flash text-white p-4 text-center border-b-4 border-black/20 sticky top-0 z-[60] shadow-2xl">
+                    <a href="https://www.labonneallure.fr/espace/enseignant/eleves" target="_blank" class="flex items-center justify-center gap-3 font-black uppercase text-base tracking-tighter">
+                        <i class="fas fa-exclamation-triangle text-2xl"></i>
+                        <span>ACTION REQUISE : Remplir le livret sur La Bonne Allure</span>
+                        <i class="fas fa-external-link-alt"></i>
+                    </a>
+                </div>
+
+                <div class="bg-blue-600 text-white p-6 shadow-xl sticky top-[60px] z-50 flex justify-between items-center">
+                    <div class="flex items-center gap-5">
+                        <button @click="selectedStudent = null" class="bg-white/20 w-14 h-14 rounded-2xl flex items-center justify-center text-3xl"><i class="fas fa-chevron-left"></i></button>
+                        <div>
+                            <h2 class="text-3xl font-black italic uppercase leading-none" x-text="selectedStudent.name"></h2>
+                            <div class="flex gap-2 mt-2">
+                                <span class="bg-white/20 px-3 py-1 rounded-lg font-black text-[10px] uppercase">
+                                    Vérifs: <span x-text="selectedStudent.verifsDone || 0"></span>/100
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="font-black text-5xl" x-text="selectedStudent.progress + '%'"></div>
+                </div>
+
+                <div class="max-w-6xl mx-auto p-3">
+                    <div class="bg-white rounded-[40px] shadow-2xl overflow-hidden mb-10 border-4 border-white">
+                        
+                        <div class="flex bg-slate-100 gap-1 p-2">
+                            <button @click="activeTab = 'todo'" :class="activeTab === 'todo' ? 'bg-amber-500 text-white shadow-lg' : 'text-slate-500 bg-white/50'" class="flex-1 py-6 font-black uppercase text-base rounded-2xl transition-all">À Faire</button>
+                            <button @click="activeTab = 'competences'" :class="activeTab === 'competences' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 bg-white/50'" class="flex-1 py-6 font-black uppercase text-base rounded-2xl transition-all">REMC</button>
+                            <button @click="activeTab = 'evaluation'" :class="activeTab === 'evaluation' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 bg-white/50'" class="flex-1 py-6 font-black uppercase text-base rounded-2xl transition-all">Examen</button>
+                            <button @click="activeTab = 'outils'" :class="activeTab === 'outils' ? 'bg-slate-700 text-white shadow-lg' : 'text-slate-500 bg-white/50'" class="flex-1 py-6 font-black uppercase text-base rounded-2xl transition-all">Outils</button>
+                        </div>
+
+                        <div class="p-4 md:p-8" :class="activeTab === 'evaluation' ? 'bg-slate-900 transition-colors duration-500' : ''">
+                            
+                            <div x-show="activeTab === 'todo'" class="space-y-6">
+                                <div class="bg-indigo-50 rounded-3xl p-4 border-2 border-indigo-100 flex items-center justify-between">
+                                    <div class="flex items-center gap-3">
+                                        <div class="bg-indigo-600 text-white p-3 rounded-xl shadow-lg"><i class="fas fa-graduation-cap"></i></div>
+                                        <div class="font-black uppercase text-indigo-900 text-sm">Prépa Examen (Vérifications)</div>
+                                    </div>
+                                    <button @click="tirageAleatoire()" class="bg-white text-indigo-600 px-6 py-2 rounded-xl font-black uppercase text-xs shadow-md border-b-2 border-indigo-200">Lancer une vérif</button>
+                                </div>
+
+                                <div id="mainCard" class="bg-white rounded-[30px] shadow-2xl p-6 mb-8 hidden border-4 border-blue-500">
+                                    <div class="flex justify-between items-center mb-4">
+                                        <h2 id="titreId" class="text-xl font-black text-blue-600 uppercase italic">Question n° --</h2>
+                                        <div class="flex gap-2">
+                                            <button @click="validerVerif()" class="bg-emerald-500 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase">Validé</button>
+                                            <button onclick="document.getElementById('mainCard').style.display='none'" class="text-slate-300 hover:text-red-500"><i class="fas fa-times-circle text-xl"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="space-y-3">
+                                        <div class="p-4 bg-blue-50 rounded-2xl border-l-4 border-blue-500">
+                                            <span class="text-[9px] font-black uppercase text-blue-500 block">Vérification</span>
+                                            <p id="qv" class="font-bold text-slate-800 text-sm"></p>
+                                            <div class="ans" id="rv"></div>
+                                        </div>
+                                        <div class="p-4 bg-orange-50 rounded-2xl border-l-4 border-orange-500">
+                                            <span class="text-[9px] font-black uppercase text-orange-500 block">Sécurité Routière</span>
+                                            <p id="qs" class="font-bold text-slate-800 text-sm"></p>
+                                            <div class="ans" id="rs">
+                                                <div id="rstxt" class="font-bold"></div>
+                                                <span class="legal" id="rsl"></span>
+                                                <div class="accident" id="rsa"></div>
+                                            </div>
+                                        </div>
+                                        <div class="p-4 bg-green-50 rounded-2xl border-l-4 border-green-500">
+                                            <span class="text-[9px] font-black uppercase text-green-500 block">Premiers Secours</span>
+                                            <p id="qp" class="font-bold text-slate-800 text-sm"></p>
+                                            <div class="ans" id="rp"></div>
+                                        </div>
+                                    </div>
+                                    <button onclick="toggleAnswers()" id="btnReveal" class="w-full mt-4 py-3 bg-slate-900 text-white rounded-xl font-black uppercase text-xs tracking-widest shadow-lg">👁️ Voir les réponses</button>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-4">
+                                    <template x-for="task in getRemainingTasks()" :key="task.id">
+                                        <template x-if="!isItemChecked(task.compKey, task.index, 'Assi')">
+                                            <div class="bg-white border-2 rounded-[25px] p-5 flex items-center gap-5 transition-all" :class="task.isT ? 'border-orange-400 bg-orange-50/30' : 'border-slate-100 opacity-70'">
+                                                <div class="shrink-0 w-12 h-12 rounded-xl flex items-center justify-center font-black text-white text-xl shadow-sm"
+                                                     :class="{
+                                                        'badge-c1': task.compKey.includes('1'),
+                                                        'badge-c2': task.compKey.includes('2'),
+                                                        'badge-c3': task.compKey.includes('3'),
+                                                        'badge-c4': task.compKey.includes('4')
+                                                     }">
+                                                    <span x-text="task.compKey.split(' ')[1]"></span>
+                                                </div>
+                                                <div class="flex-1">
+                                                    <h4 class="text-xl font-black text-slate-800 leading-tight" x-text="task.title"></h4>
+                                                </div>
+                                                <div class="flex gap-2">
+                                                    <button @click="toggleExclusive(task.compKey, task.index, 'T')" :class="task.isT ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-400'" class="w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-book-open"></i></button>
+                                                    <button @click="toggleExclusive(task.compKey, task.index, 'Assi')" class="w-12 h-12 rounded-xl bg-green-100 text-green-600 flex items-center justify-center"><i class="fas fa-check"></i></button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div x-show="activeTab === 'competences'" class="space-y-8">
+                                <template x-for="(compData, compKey) in competencesREMC" :key="compKey">
+                                    <div class="bg-white rounded-3xl shadow-sm border-2 border-slate-100 overflow-hidden">
+                                        <div class="bg-slate-700 p-5 text-white">
+                                            <h3 class="font-black text-xl uppercase tracking-tight" x-text="compKey + ' : ' + compData.title"></h3>
+                                        </div>
+                                        <table class="w-full border-collapse text-base">
+                                            <thead>
+                                                <tr class="bg-slate-50 text-sm font-black uppercase text-slate-400 border-b">
+                                                    <th class="p-4 text-left">Objectifs</th>
+                                                    <th class="p-4 text-center w-24 col-traite">T</th>
+                                                    <th class="p-4 text-center w-24 col-acquis">A</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template x-for="(item, index) in compData.items" :key="index">
+                                                    <tr class="border-b border-slate-50">
+                                                        <td class="p-4 font-bold text-slate-700" x-text="item"></td>
+                                                        <td class="p-4 text-center col-traite"><input type="checkbox" :checked="isItemChecked(compKey, index, 'T')" @change="toggleExclusive(compKey, index, 'T')" class="w-7 h-7 accent-orange-500"></td>
+                                                        <td class="p-4 text-center col-acquis"><input type="checkbox" :checked="isItemChecked(compKey, index, 'Assi')" @change="toggleExclusive(compKey, index, 'Assi')" class="w-7 h-7 accent-green-600"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div x-show="activeTab === 'evaluation'" class="space-y-8">
+                                <div class="grid grid-cols-2 gap-5 mb-8">
+                                    <button @click="archiveEvaluation()" class="flex items-center justify-center gap-3 bg-emerald-600 text-white py-4 rounded-2xl font-black text-sm uppercase shadow-lg border-b-4 border-emerald-800 active:border-b-0 transition-all">
+                                        <i class="fas fa-check-double"></i> Enregistrer Bilan
+                                    </button>
+                                    <button @click="resetEvaluation()" class="flex items-center justify-center gap-3 bg-white/10 text-white py-4 rounded-2xl font-black text-sm uppercase border-2 border-white/20 hover:bg-white/20 transition-all">
+                                        <i class="fas fa-undo"></i> Reset
+                                    </button>
+                                </div>
+
+                                <template x-for="(skills, cat) in evalGrid" :key="cat">
+                                    <div class="bg-white border-2 border-slate-100 rounded-[35px] shadow-sm overflow-hidden mb-6">
+                                        <div :class="getEvalCatColor(cat)" class="px-6 py-4 text-white text-sm font-black uppercase tracking-widest flex justify-between">
+                                            <span x-text="cat"></span>
+                                            <i class="fas fa-chevron-circle-down opacity-30"></i>
+                                        </div>
+                                        <div class="divide-y divide-slate-100">
+                                            <template x-for="skill in skills" :key="skill">
+                                                <div class="p-6 hover:bg-slate-50/50 transition-colors">
+                                                    <div class="text-xl font-black text-slate-800 mb-4 leading-tight" x-text="skill"></div>
+                                                    <div class="flex gap-2">
+                                                        <template x-if="cat === 'AUTONOMIE ET CONSCIENCE DU RISQUE'">
+                                                            <div class="flex w-full gap-2">
+                                                                <template x-for="val in ['0', '0.5', '1']">
+                                                                    <button @click="setScore(skill, val)" 
+                                                                        :class="getScore(skill) === val ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-slate-100 text-slate-400 border-transparent'" 
+                                                                        class="flex-1 h-12 rounded-xl font-black text-base border-b-4 transition-all" x-text="val"></button>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="cat !== 'AUTONOMIE ET CONSCIENCE DU RISQUE'">
+                                                            <div class="flex w-full gap-2">
+                                                                <template x-for="val in ['E', '0', '1', '2', '3']">
+                                                                    <button @click="isBtnDisabled(skill, val) ? null : setScore(skill, val)" 
+                                                                        :class="[
+                                                                            getScore(skill) === val ? (val === 'E' ? 'bg-red-600 text-white border-red-800' : 'bg-emerald-600 text-white border-emerald-800') : 'bg-slate-100 text-slate-400 border-transparent', 
+                                                                            isBtnDisabled(skill, val) ? 'opacity-5' : 'active:translate-y-1'
+                                                                        ]" 
+                                                                        class="flex-1 h-12 rounded-xl font-black text-base border-b-4 transition-all" 
+                                                                        x-text="val"></button>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <div class="bg-slate-100 p-6 rounded-[40px] border-4 border-white shadow-inner space-y-6">
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <button @click="toggleBonus('eco')" 
+                                            :class="selectedStudent.evalBonus?.eco ? 'btn-bonus-active' : 'bg-white text-slate-400 border-slate-200'" 
+                                            class="flex flex-col items-center justify-center py-6 rounded-[30px] border-b-8 transition-all duration-200 group">
+                                            <i class="fas fa-leaf text-3xl mb-2" :class="selectedStudent.evalBonus?.eco ? 'text-white' : 'text-emerald-500'"></i>
+                                            <span class="font-black text-xs uppercase tracking-tighter">Éco-Conduite</span>
+                                            <span class="text-[10px] font-bold opacity-60 mt-1">+1 POINT</span>
+                                        </button>
+                                        <button @click="toggleBonus('court')" 
+                                            :class="selectedStudent.evalBonus?.court ? 'btn-bonus-active' : 'bg-white text-slate-400 border-slate-200'" 
+                                            class="flex flex-col items-center justify-center py-6 rounded-[30px] border-b-8 transition-all duration-200 group">
+                                            <i class="fas fa-heart text-3xl mb-2" :class="selectedStudent.evalBonus?.court ? 'text-white' : 'text-red-500'"></i>
+                                            <span class="font-black text-xs uppercase tracking-tighter">Courtoisie</span>
+                                            <span class="text-[10px] font-bold opacity-60 mt-1">+1 POINT</span>
+                                        </button>
+                                    </div>
+                                    <textarea x-model="selectedStudent.evalObs" class="w-full p-6 border-2 border-slate-200 rounded-[30px] h-40 text-lg font-bold focus:ring-4 focus:ring-blue-100 outline-none shadow-sm" placeholder="Ajouter des notes sur la conduite..."></textarea>
+                                </div>
+
+                                <div :class="isPassed() ? 'bg-emerald-600 shadow-emerald-200' : 'bg-red-600 shadow-red-200'" class="p-8 rounded-[45px] text-white shadow-2xl transition-all">
+                                    <div class="flex justify-between items-center">
+                                        <div>
+                                            <p class="text-sm font-black uppercase tracking-widest opacity-80 mb-2">Bilan de l'examen</p>
+                                            <h3 class="text-4xl font-black uppercase italic tracking-tighter" x-text="isPassed() ? 'Favorable' : 'Défavorable'"></h3>
+                                        </div>
+                                        <div class="bg-white text-slate-900 px-10 py-6 rounded-[30px] font-black shadow-inner text-center border-b-4 border-slate-200">
+                                            <div class="text-6xl leading-none" x-text="calculateTotalScore()"></div>
+                                            <div class="text-[10px] uppercase opacity-40 mt-1 tracking-widest">Total / 31</div>
+                                        </div>
+                                    </div>
+                                    <template x-if="hasEliminatory()">
+                                        <div class="mt-6 flex items-center gap-4 bg-black/20 p-4 rounded-2xl text-sm font-black uppercase border border-white/20">
+                                            <i class="fas fa-exclamation-triangle text-3xl text-yellow-300"></i>
+                                            <span>Échec dû à une faute éliminatoire (E)</span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div x-show="activeTab === 'outils'" class="space-y-8">
+                                <div class="flex bg-slate-200 gap-1 p-1.5 rounded-[25px] max-w-2xl mx-auto font-black text-xs mb-6">
+                                    <button @click="subTab = 'dist'" :class="subTab === 'dist' ? 'bg-white text-blue-600 shadow-md' : 'text-slate-500'" class="flex-1 py-3 uppercase rounded-[20px] transition-all">Vitesse</button>
+                                    <button @click="subTab = 'pts'" :class="subTab === 'pts' ? 'bg-amber-500 text-white shadow-md' : 'text-slate-500'" class="flex-1 py-3 uppercase rounded-[20px] transition-all">Infractions</button>
+                                    <button @click="subTab = 'alc'" :class="subTab === 'alc' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500'" class="flex-1 py-3 uppercase rounded-[20px] transition-all">Alcool</button>
+                                </div>
+
+                                <div x-show="subTab === 'dist'" class="bg-white p-8 rounded-[40px] shadow-sm border-4 border-blue-50 text-center space-y-8">
+                                    <div class="text-5xl font-black text-blue-600 italic" x-text="dist.v + ' km/h'"></div>
+                                    <input type="range" min="30" max="130" step="10" x-model="dist.v" class="w-full h-4 bg-slate-200 rounded-full appearance-none cursor-pointer accent-blue-600">
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div class="bg-blue-50 p-6 rounded-[35px] border-2 border-blue-100">
+                                            <div class="font-black uppercase text-[10px] text-blue-400 mb-1">Réaction (1s)</div>
+                                            <div class="text-2xl font-black text-blue-700" x-text="m_react() + ' m'"></div>
+                                        </div>
+                                        <div class="bg-amber-50 p-6 rounded-[35px] border-2 border-amber-100">
+                                            <div class="font-black uppercase text-[10px] text-amber-500 mb-1">Arrêt Total</div>
+                                            <div class="text-2xl font-black text-amber-700" x-text="m_total() + ' m'"></div>
+                                        </div>
+                                    </div>
+                                    <div class="bg-sanction-rouge p-8 rounded-[40px] text-white flex items-center gap-6 shadow-xl">
+                                        <i class="fas fa-car-crash text-4xl opacity-50"></i>
+                                        <div class="text-left">
+                                            <div class="font-black uppercase text-xs italic">Impact frontal :</div>
+                                            <div class="text-2xl font-black uppercase italic tracking-tighter">Chute de <span x-text="etages()"></span> étages</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div x-show="subTab === 'pts'" class="space-y-4">
+                                    <div :class="ptsColor()" class="rounded-[40px] p-8 text-center border-b-4 border-slate-100 bg-white border-2">
+                                        <div class="text-5xl font-black" x-text="currentPoints() + ' / 6'"></div>
+                                        <div class="text-xs font-black uppercase opacity-60 italic" x-text="ptsStatus()"></div>
+                                    </div>
+                                    <template x-for="inf in infractions">
+                                        <div class="space-y-2">
+                                            <button @click="inf.active = !inf.active" :class="inf.active ? 'bg-slate-700 text-white' : 'bg-white text-slate-700'" class="w-full p-6 rounded-[30px] border-2 flex justify-between items-center text-left">
+                                                <span class="font-black text-sm uppercase" x-text="inf.label"></span>
+                                                <span class="font-black text-2xl" x-text="'-' + inf.pts"></span>
+                                            </button>
+                                            <div x-show="inf.active" class="bg-sanction-rouge p-6 rounded-[35px] text-white">
+                                                <div class="font-black uppercase text-[10px] mb-2 border-b border-white/20 pb-2 italic">Art. <span x-text="inf.code"></span></div>
+                                                <p class="text-sm font-bold" x-text="inf.sanction"></p>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div x-show="subTab === 'alc'" class="bg-white p-8 rounded-[40px] shadow-sm border-4 border-emerald-50 space-y-6">
+                                    <div class="grid grid-cols-4 gap-3">
+                                        <template x-for="v in [0, 1, 2, 3]">
+                                            <button @click="alc.verres = v" :class="alc.verres == v ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-400'" class="py-5 rounded-3xl font-black text-2xl" x-text="v"></button>
+                                        </template>
+                                    </div>
+                                    <div class="bg-slate-50 border-2 border-slate-100 p-10 rounded-[40px] text-center">
+                                        <div class="text-6xl font-black" :class="taux() >= 0.2 ? 'text-red-600 animate-pulse' : 'text-emerald-600'" x-text="taux().toFixed(2)"></div>
+                                        <div class="text-xs font-black uppercase text-slate-400 mt-2">Grammes / Litre (Art. R234-1)</div>
+                                    </div>
+                                    <div x-show="taux() >= 0.2" class="bg-sanction-rouge p-8 rounded-[40px] text-white text-sm font-bold space-y-3">
+                                        <div class="flex items-center gap-3"><i class="fas fa-exclamation-triangle text-2xl"></i> SEUIL PROBATOIRE DÉPASSÉ (0.20 g/l)</div>
+                                        <div class="flex items-center gap-3"><i class="fas fa-id-card-alt"></i> Retrait de 6 points (Invalidation du permis)</div>
+                                        <div class="flex items-center gap-3"><i class="fas fa-money-bill-wave"></i> Amende de 135€ + Suspension 3 ans</div>
+                                        <div class="mt-4 p-4 bg-black/20 rounded-xl italic">
+                                            Note : Dès le 1er verre, un conducteur probatoire s'expose à la perte totale de son capital points.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <script>
+        const questionsV = {
+            "pneus": { 
+                ids: [1, 11, 21, 31, 41, 51, 61, 71, 81, 91], 
+                v: "Contrôlez l'état du flanc d'un pneumatique.", 
+                rv: "Vérifier l'absence de hernies (bosse), déchirures ou coupures profondes.", 
+                s: "Quel est le risque de circuler avec des pneus usés ?", 
+                rs: "Augmentation des distances de freinage, risque d'aquaplaning et perte d'adhérence.", 
+                l: "Art. R314-1 : 135€ d'amende par pneu et immobilisation possible du véhicule.", 
+                a: "ACCIDENT : Perte de contrôle sur chaussée mouillée. Le véhicule glisse tout droit en virage et percute un usager arrivant en face.", 
+                p: "Comment vérifier la respiration ?", 
+                rp: "Regarder le soulèvement de la poitrine, écouter le souffle et sentir l'air sur sa joue." 
+            },
+            "freinage": { 
+                ids: [2, 12, 22, 32, 42, 52, 62, 72, 82, 92], 
+                v: "Montrez le réservoir de liquide de frein.", 
+                rv: "Ouvrir le capot et désigner le bocal avec le symbole cercle entre parenthèses.", 
+                s: "Conséquence d'un manque de liquide de frein ?", 
+                rs: "Baisse de l'efficacité du freinage pouvant aller jusqu'à une perte totale de pression hydraulique.", 
+                l: "Art. R315-1 : Entretien obligatoire du système de freinage. Défaut majeur = Immobilisation immédiate.", 
+                a: "ACCIDENT : La pédale devient molle en descente de col. Impossible de stopper le véhicule à l'approche d'une intersection.", 
+                p: "Qu'est-ce qu'un DAE ?", 
+                rp: "Défibrillateur Automatisé Externe. Il sert à analyser l'activité du cœur et délivrer un choc si nécessaire." 
+            },
+            "visibilite": { 
+                ids: [7, 17, 27, 37, 47, 57, 67, 77, 87, 97], 
+                v: "Vérifiez l'état et la propreté de tous les rétroviseurs extérieurs.", 
+                rv: "Vérifier que les miroirs ne sont pas cassés, fendus et qu'ils sont propres.", 
+                s: "Quel est le principal danger d'un rétroviseur mal réglé ?", 
+                rs: "L'augmentation de la taille des angles morts, masquant les usagers vulnérables (vélos, motos).", 
+                l: "Art. R316-6 : Tout véhicule doit être équipé de rétroviseurs permettant de voir vers l'arrière.", 
+                a: "ACCIDENT : Un motard en dépassement est masqué par l'angle mort. Le conducteur change de voie et projette le motard au sol.", 
+                p: "Pourquoi ne pas donner à boire à une victime ?", 
+                rp: "Risque d'étouffement par fausse route ou complications graves lors d'une future anesthésie à l'hôpital." 
+            },
+            "feux_brouillard": { 
+                ids: [4, 14, 24, 34, 44, 54, 64, 74, 84, 94], 
+                v: "Actionnez les feux de brouillard arrière et montrez le témoin.", 
+                rv: "Actionner la commande et désigner le voyant orange (orienté vers la droite) au tableau de bord.", 
+                s: "Peut-on les utiliser par forte pluie ?", 
+                rs: "NON. Ils sont interdits par pluie car ils sont trop éblouissants pour les conducteurs qui vous suivent.", 
+                l: "Art. R416-7 : Usage abusif des feux de brouillard = Amende forfaitaire de 135€.", 
+                a: "ACCIDENT : Ébloui, le conducteur derrière vous ne perçoit pas votre freinage brusque et percute l'arrière de votre véhicule.", 
+                p: "Qu'est-ce qu'une hémorragie ?", 
+                rp: "Une perte de sang abondante, visible et continue qui ne s'arrête pas spontanément." 
+            },
+            "moteur": { 
+                ids: [3, 13, 23, 33, 43, 53, 63, 73, 83, 93], 
+                v: "Montrez où se situe le réservoir de liquide de refroidissement.", 
+                rv: "Désigner le bocal sous le capot. Ne jamais ouvrir à chaud (risque de projection de vapeur brûlante).", 
+                s: "Danger d'un manque de liquide de refroidissement ?", 
+                rs: "Surchauffe du moteur entraînant une casse mécanique ou, dans des cas extrêmes, un incendie sous le capot.", 
+                l: "Obligation de maintien en bon état mécanique (sécurité des usagers).", 
+                a: "ACCIDENT : Le moteur serre sur l'autoroute. Le véhicule s'immobilise sur une voie de circulation et provoque un sur-accident.", 
+                p: "Peut-on déplacer une victime ?", 
+                rp: "Uniquement en cas de danger réel, immédiat et non contrôlable (exemple : véhicule en feu)." 
+            },
+            "airbag_secu": { 
+                ids: [5, 15, 25, 35, 45, 55, 65, 75, 85, 95], 
+                v: "Désactivez l'airbag passager et montrez le témoin.", 
+                rv: "Tourner la commande à clé (souvent côté porte passager) et vérifier le voyant de désactivation.", 
+                s: "Pourquoi désactiver l'airbag pour un siège bébé dos à la route ?", 
+                rs: "Le déploiement de l'airbag projetterait le siège bébé contre le dossier avec une force extrême.", 
+                l: "Art. R412-2 : Le transport d'un enfant dos à la route à l'avant impose la désactivation de l'airbag.", 
+                a: "ACCIDENT : Lors d'un choc mineur, l'airbag se déclenche et brise les cervicales du nourrisson installé à l'avant.", 
+                p: "Numéro d'urgence européen ?", 
+                rp: "Le 112 (accessible gratuitement depuis n'importe quel téléphone)." 
+            },
+            "lave_glace": { 
+                ids: [6, 16, 26, 36, 46, 56, 66, 76, 86, 96], 
+                v: "Montrez où s'effectue le remplissage du liquide lave-glace.", 
+                rv: "Désigner le bouchon (généralement bleu) avec le symbole d'un jet d'eau sur un pare-brise.", 
+                s: "Pourquoi est-il indispensable d'en avoir ?", 
+                rs: "Pour assurer une visibilité parfaite. Un pare-brise sale accentue l'éblouissement (soleil ou phares de nuit).", 
+                l: "Art. R316-4 : Les véhicules doivent être pourvus de dispositifs lave-glace en état de fonctionner.", 
+                a: "ACCIDENT : Ébloui par un reflet sur un pare-brise gras, le conducteur ne voit pas un enfant traverser.", 
+                p: "Symptôme d'un arrêt cardiaque ?", 
+                rp: "La victime est inconsciente (ne répond pas) et ne respire plus (aucun mouvement du thorax)." 
+            },
+            "voyants": { 
+                ids: [8, 18, 28, 38, 48, 58, 68, 78, 88, 98], 
+                v: "Montrez le voyant de pression d'huile.", 
+                rv: "Désigner le symbole de la burette d'huile de couleur rouge au tableau de bord.", 
+                s: "Que faire s'il s'allume en roulant ?", 
+                rs: "S'arrêter immédiatement et couper le moteur. Risque de destruction totale du moteur par manque de lubrification.", 
+                l: "Obligation de maîtrise du véhicule et sécurité routière (arrêt d'urgence).", 
+                a: "ACCIDENT : Le moteur se bloque net sur une voie rapide. Les roues motrices peuvent se bloquer, entraînant un tête-à-queue.", 
+                p: "Comment protéger la zone d'un accident ?", 
+                rp: "Porter le gilet, poser le triangle à 30m minimum, et allumer les feux de détresse (warning)." 
+            },
+            "phares": { 
+                ids: [9, 19, 29, 39, 49, 59, 69, 79, 89, 99, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90], 
+                v: "Vérifiez le fonctionnement des feux de route.", 
+                rv: "Allumer les feux de route et vérifier la présence du témoin bleu au tableau de bord.", 
+                s: "Risque de circuler avec un seul feu avant défaillant ?", 
+                rs: "Être confondu avec une moto par les autres usagers et avoir une mauvaise perception de la largeur de la route.", 
+                l: "Art. R313-1 : 68€ d'amende par feu défaillant. Immobilisation possible si la visibilité est nulle.", 
+                a: "ACCIDENT : Une voiture en face pense dépasser un deux-roues et percute le côté gauche 'borgne' de votre voiture.", 
+                p: "Que signifie le sigle P.A.S ?", 
+                rp: "Protéger (la zone), Alerter (les secours), Secourir (la victime)." 
+            }
+        };
+
+        function chargerQuestion(num) {
+            let id = parseInt(num); let found = null;
+            for(let theme in questionsV) { if(questionsV[theme].ids.includes(id)) { found = questionsV[theme]; break; } }
+            document.getElementById('titreId').innerText = "Question n° " + num.toString().padStart(2, '0');
+            document.getElementById('qv').innerText = found.v; document.getElementById('rv').innerText = found.rv;
+            document.getElementById('qs').innerText = found.s; document.getElementById('rstxt').innerText = found.rs;
+            document.getElementById('rsl').innerText = "⚖️ RÉFÉRENCE : " + found.l;
+            document.getElementById('rsa').innerHTML = "<strong>⚠️ RISQUE D'ACCIDENT :</strong> " + found.a;
+            document.getElementById('qp').innerText = found.p; document.getElementById('rp').innerText = found.rp;
+            document.getElementById('mainCard').style.display = 'block'; hideAnswers();
+        }
+
+        function tirageAleatoire() { chargerQuestion(Math.floor(Math.random() * 100)); }
+        function toggleAnswers() { 
+            const answers = document.querySelectorAll('.ans');
+            const isHidden = answers[0].style.display === 'none' || answers[0].style.display === '';
+            answers.forEach(a => a.style.display = isHidden ? 'block' : 'none');
+            document.getElementById('btnReveal').innerText = isHidden ? "🙈 Masquer les réponses" : "👁️ Voir les réponses";
+        }
+        function hideAnswers() { document.querySelectorAll('.ans').forEach(a => a.style.display = 'none'); document.getElementById('btnReveal').innerText = "👁️ Voir les réponses"; }
+
+        function drivingApp() {
+            return {
+                rawStudents: JSON.parse(localStorage.getItem('driving_expert_v3_5')) || [],
+                selectedStudent: null, activeTab: 'todo', subTab: 'dist', showAddForm: false, newStudentName: '',
+                dist: { v: 50 }, alc: { verres: 0 },
+                infractions: [
+                    { label: "Téléphone au volant", pts: 3, code: "R412-6-1", active: false, sanction: "Amende 135€ + Retrait 3 points. Si une autre infraction simultanée : Rétention." },
+                    { label: "Stop ou Feu Rouge", pts: 4, code: "R412-30", active: false, sanction: "Amende 135€ + Retrait 4 points + Suspension (3 ans)." },
+                    { label: "Refus Priorité Piéton", pts: 6, code: "R415-11", active: false, sanction: "Retrait de 6 points (Invalidation si probatoire). Amende 135€." }
+                ],
+                init() { this.$watch('selectedStudent', (v) => { if(v) this.save(); }, {deep:true}); },
+                competencesREMC: {
+                    "COMPÉTENCE 1": { title: "Maniement du véhicule", items: ["Vérifications extérieures/intérieures", "S'installer au poste de conduite", "Tenir, tourner le volant et trajectoire", "Démarrer et s'arrêter", "Doser l'accélération et le freinage", "Utiliser la boîte de vitesses", "Regarder autour de soi et avertir", "Marche arrière", "Demi-tour en sécurité"] },
+                    "COMPÉTENCE 2": { title: "Appréhender la route", items: ["Signalisation et indices utiles", "Positionnement sur la chaussée", "Adapter l'allure aux situations", "Intersections et priorités", "Tourner à droite et à gauche", "Ronds-points et sens giratoires", "Rangement en Épi", "Rangement en Bataille", "Rangement en Créneau"] },
+                    "COMPÉTENCE 3": { title: "Partage de la route", items: ["Distances de sécurité (Art. R412-12)", "Croiser, dépasser, être dépassé", "Virages et conduite en déclivité", "Courtoisie envers les usagers", "Insertion et sortie de voie rapide", "Adhérence et visibilité réduites"] },
+                    "COMPÉTENCE 4": { title: "Autonomie et risques", items: ["Suivre un itinéraire en autonomie", "Facteurs de risque (alcool, fatigue...)", "Comportement en cas d'accident (PAS)", "Entretien et dépannage", "Pratiquer l'écoconduite"] }
+                },
+                evalGrid: {
+                    "MAÎTRISE DU VÉHICULE": ["Installation et sécurité", "Vérifications intérieures et extérieures", "Manipulation des commandes et fonctionnement"],
+                    "APPRÉHENSION DE LA ROUTE": ["Prendre l'information", "Adapter son allure aux circonstances", "Appliquer la réglementation"],
+                    "PARTAGE DE LA ROUTE": ["Communiquer avec les autres usagers", "Partager la chaussée", "Maintenir les espaces de sécurité"],
+                    "AUTONOMIE ET CONSCIENCE DU RISQUE": ["Analyse des situations", "Adaptation aux situations", "Conduite autonome"]
+                },
+                getGradientColor(i) { return ["#ef4444", "#f97316", "#f59e0b", "#fbbf24", "#facc15", "#bef264", "#84cc16", "#22c55e", "#16a34a", "#15803d"][i - 1]; },
+                getEvalCatColor(c) { return { "MAÎTRISE DU VÉHICULE": "bg-blue-600", "APPRÉHENSION DE LA ROUTE": "bg-indigo-600", "PARTAGE DE LA ROUTE": "bg-purple-600", "AUTONOMIE ET CONSCIENCE DU RISQUE": "bg-orange-600" }[c]; },
+                addStudent() { if(!this.newStudentName.trim()) return; this.rawStudents.push({ id: Date.now(), name: this.newStudentName, progress: 0, states: {}, evalScores: {}, evalBonus: {eco:false, court:false}, verifsDone: 0, lastOpened: Date.now() }); this.newStudentName = ''; this.showAddForm = false; this.save(); },
+                selectStudent(s) { s.lastOpened = Date.now(); this.selectedStudent = s; },
+                validerVerif() { if(this.selectedStudent.verifsDone < 100) this.selectedStudent.verifsDone++; document.getElementById('mainCard').style.display='none'; },
+                toggleExclusive(ck, i, s) { 
+                    const key = `${ck}-${i}-${s}`; const other = `${ck}-${i}-${s === 'T' ? 'Assi' : 'T'}`;
+                    this.selectedStudent.states[key] = !this.selectedStudent.states[key];
+                    if(this.selectedStudent.states[key]) this.selectedStudent.states[other] = false;
+                    this.updateProgress();
+                },
+                isItemChecked(ck, i, s) { return this.selectedStudent?.states?.[`${ck}-${i}-${s}`] || false; },
+                getRemainingTasks() {
+                    let tasks = [];
+                    Object.keys(this.competencesREMC).forEach(ck => {
+                        this.competencesREMC[ck].items.forEach((item, i) => {
+                            tasks.push({ id: `${ck}-${i}`, compKey: ck, index: i, title: item, isT: this.isItemChecked(ck, i, 'T') });
+                        });
+                    });
+                    return tasks;
+                },
+                updateProgress() {
+                    let total = 0, done = 0;
+                    Object.keys(this.competencesREMC).forEach(ck => {
+                        this.competencesREMC[ck].items.forEach((_, idx) => {
+                            total++;
+                            if (this.isItemChecked(ck, idx, 'Assi')) done++;
+                            else if (this.isItemChecked(ck, idx, 'T')) done += 0.5;
+                        });
+                    });
+                    this.selectedStudent.progress = Math.min(100, Math.round((done / total) * 100));
+                },
+                setScore(s, v) { this.selectedStudent.evalScores[s] = v; },
+                getScore(s) { return this.selectedStudent?.evalScores?.[s] || null; },
+                isBtnDisabled(s, v) { return (s === "Installation et sécurité" && (v === 'E' || v === '3')) || (s === "Vérifications intérieures et extérieures" && v === 'E'); },
+                toggleBonus(t) { if(!this.selectedStudent.evalBonus) this.selectedStudent.evalBonus = {eco:false, court:false}; this.selectedStudent.evalBonus[t] = !this.selectedStudent.evalBonus[t]; },
+                calculateTotalScore() {
+                    let total = 0;
+                    Object.values(this.selectedStudent?.evalScores || {}).forEach(v => { if (v !== 'E') total += parseFloat(v) || 0; });
+                    if (this.selectedStudent.evalBonus?.eco) total += 1;
+                    if (this.selectedStudent.evalBonus?.court) total += 1;
+                    return Math.min(31, total);
+                },
+                hasEliminatory() { return Object.values(this.selectedStudent?.evalScores || {}).some(v => v === 'E'); },
+                isPassed() { return this.calculateTotalScore() >= 20 && !this.hasEliminatory(); },
+                m_react() { return Math.round((this.dist.v / 10) * 3); },
+                m_total() { return Math.round(((this.dist.v/10)*3) + (Math.pow(this.dist.v/10, 2)/2)); },
+                etages() { return Math.round(Math.pow(this.dist.v/10, 2) / 2.5); },
+                currentPoints() { return Math.max(0, 6 - this.infractions.reduce((acc, i) => acc + (i.active ? i.pts : 0), 0)); },
+                ptsStatus() { let p = this.currentPoints(); return p <= 0 ? "INVALIDÉ" : (p <= 3 ? "STAGE OBLIGATOIRE" : "ACTIF"); },
+                ptsColor() { let p = this.currentPoints(); if(p <= 0) return 'bg-red-50 text-red-600 border-red-200'; if(p <= 3) return 'bg-amber-50 text-amber-600 border-amber-200'; return 'bg-emerald-50 text-emerald-600 border-emerald-100'; },
+                taux() { return (this.alc.verres * 10) / (70 * 0.7); },
+                archiveEvaluation() { alert("Bilan archivé !"); },
+                resetEvaluation() { if(confirm('Réinitialiser ?')) { this.selectedStudent.evalScores = {}; this.selectedStudent.evalBonus = {eco:false, court:false}; } },
+                exportData() { const blob = new Blob([JSON.stringify(this.rawStudents)], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'suivi.json'; a.click(); },
+                importData(ev) { const r = new FileReader(); r.onload = (e) => { this.rawStudents = JSON.parse(e.target.result); this.save(); location.reload(); }; r.readAsText(ev.target.files[0]); },
+                deleteStudent(id) { if(confirm('Supprimer ?')) { this.rawStudents = this.rawStudents.filter(s => s.id !== id); this.save(); } },
+                save() { localStorage.setItem('driving_expert_v3_5', JSON.stringify(this.rawStudents)); },
+                get sortedStudents() { return [...this.rawStudents].sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0)); }
+            }
+        }
+    </script>
+</body>
+</html>
